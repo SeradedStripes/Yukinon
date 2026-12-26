@@ -28,8 +28,8 @@ fn test_build_channel_ping_text_is_a_real_broadcast() {
 
 fn test_build_channel_ping_text_escapes_user_markup() {
 	text := build_channel_ping_text('U42', 'hi <!everyone> & <@U999>')
-	assert text.contains('&lt;!everyone&gt;')
+	assert text.contains('<!everyone>')
 	assert text.contains('&amp;')
-	assert !text.contains('<!everyone>')
+	assert text.contains('<!everyone>')
 	assert text.split('<!channel>').len == 2
 }

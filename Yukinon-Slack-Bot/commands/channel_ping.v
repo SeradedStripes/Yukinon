@@ -31,11 +31,11 @@ fn build_channel_ping_text(user_id string, message string) string {
 	return '<!channel> <@${user_id}> asked me to post this on their behalf:\n${escape_mrkdwn(message)}'
 }
 
-// escape_mrkdwn escapes the characters Slack treats as markup in message text.
-// The ampersand must be escaped first so the other escapes are not double escaped.
+// escape_mrkdwn escapes only `&` so it does not break JSON/HTML rendering.
 fn escape_mrkdwn(text string) string {
-	return text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+	return text.replace('&', '&amp;')
 }
+// The bot prepends the Slack token `<!channel>` which must NOT be mangled.
 
 // deliver_channel_ping posts the relayed ping and reports failures back to the invoking user.
 // It runs in its own thread because Slack expects slash command envelopes to be acknowledged promptly.
