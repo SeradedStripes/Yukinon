@@ -5,23 +5,51 @@ import net.websocket
 import slack
 import time
 
+fn fake_config() config.Config {
+	return config.Config{
+		bot_token:        'xoxb-fake'
+		app_token:        'xapp-fake'
+		allowed_user_ids: ['U1']
+	}
+}
+
 fn test_plan_envelope_hello_needs_no_ack() {
 	envelope := slack.parse_envelope('{"type":"hello","num_connections":1}')!
-	plan := plan_envelope(envelope)
+	plan := plan_envelope(envelope, fake_config())
 	assert plan.ack == ''
 	assert !plan.should_deliver
 }
 
 fn test_plan_envelope_unhandled_type_acks_empty() {
 	envelope := slack.parse_envelope('{"envelope_id":"e1","type":"events_api","payload":{}}')!
-	plan := plan_envelope(envelope)
+	plan := plan_envelope(envelope, fake_config())
 	assert plan.ack == '{"envelope_id":"e1","payload":{}}'
+	assert !plan.should_deliver
+	// Non-slash envelopes are not subject to the slash command allowlist.
+	assert !plan.user_not_allowed
+}
+
+fn test_plan_envelope_denies_user_not_on_allowlist() {
+	raw := '{"envelope_id":"e5","type":"slash_commands","payload":{"command":"/yukinon","text":"channel-ping hello there","user_id":"U2","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
+	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
+	assert plan.ack.contains('ephemeral')
+	assert plan.ack.contains('not allowed')
+	assert plan.user_not_allowed
+	assert !plan.should_deliver
+}
+
+fn test_plan_envelope_allowlist_runs_before_usage_check() {
+	raw := '{"envelope_id":"e6","type":"slash_commands","payload":{"command":"/yukinon","text":"bogus hi","user_id":"U2","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
+	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
+	assert plan.ack.contains('not allowed')
+	assert !plan.ack.contains('Usage')
+	assert plan.user_not_allowed
 	assert !plan.should_deliver
 }
 
 fn test_plan_envelope_wrong_command_acks_ephemeral() {
 	raw := '{"envelope_id":"e2","type":"slash_commands","payload":{"command":"/other","text":"channel-ping hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
-	plan := plan_envelope(slack.parse_envelope(raw)!)
+	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack.contains('ephemeral')
 	assert plan.ack.contains('e2')
 	assert !plan.should_deliver
@@ -29,7 +57,7 @@ fn test_plan_envelope_wrong_command_acks_ephemeral() {
 
 fn test_plan_envelope_usage_acks_ephemeral() {
 	raw := '{"envelope_id":"e3","type":"slash_commands","payload":{"command":"/yukinon","text":"bogus hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
-	plan := plan_envelope(slack.parse_envelope(raw)!)
+	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack.contains('ephemeral')
 	assert plan.ack.contains('channel-ping')
 	assert !plan.should_deliver
@@ -37,9 +65,10 @@ fn test_plan_envelope_usage_acks_ephemeral() {
 
 fn test_plan_envelope_valid_channel_ping_delivers() {
 	raw := '{"envelope_id":"e4","type":"slash_commands","payload":{"command":"/yukinon","text":"channel-ping hello there","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
-	plan := plan_envelope(slack.parse_envelope(raw)!)
+	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack == '{"envelope_id":"e4","payload":{}}'
 	assert plan.should_deliver
+	assert !plan.user_not_allowed
 	assert plan.message == 'hello there'
 	assert plan.command.user_id == 'U1'
 }
@@ -71,10 +100,7 @@ fn test_socket_envelopes_over_localhost_websocket() ! {
 	server.on_message_ref(fake_slack_on_message, state)
 	spawn server.listen()
 
-	cfg := config.Config{
-		bot_token: 'xoxb-fake'
-		app_token: 'xapp-fake'
-	}
+	cfg := fake_config()
 	mut client := websocket.new_client('ws://127.0.0.1:30127/ws')!
 	client.on_message_ref(on_socket_message, &cfg)
 	client.connect()!

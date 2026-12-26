@@ -5,18 +5,49 @@ import os
 // Config holds the runtime settings read from the environment.
 pub struct Config {
 pub:
-	bot_token string
-	app_token string
+	bot_token        string
+	app_token        string
+	allowed_user_ids []string
 }
 
 // load_config reads .env if it exists and then builds a Config from the environment.
 // Variables already set in the process environment take precedence over .env.
 pub fn load_config() !Config {
 	load_dotenv('.env')!
+	allowed_raw := required_env('SLACK_ALLOWED_USER_IDS')!
 	return Config{
-		bot_token: required_env('SLACK_BOT_TOKEN')!
-		app_token: required_env('SLACK_APP_TOKEN')!
+		bot_token:        required_env('SLACK_BOT_TOKEN')!
+		app_token:        required_env('SLACK_APP_TOKEN')!
+		allowed_user_ids: parse_user_id_list(allowed_raw)!
 	}
+}
+
+// is_allowed_user reports whether a user id is on the slash command allowlist.
+// Callers must only apply this check to slash commands.
+pub fn (c Config) is_allowed_user(user_id string) bool {
+	return user_id in c.allowed_user_ids
+}
+
+// parse_user_id_list parses a comma-separated list of Slack user ids.
+// Blank entries are ignored and duplicates are removed.
+fn parse_user_id_list(raw string) ![]string {
+	mut ids := []string{}
+	for part in raw.split(',') {
+		id := part.trim_space()
+		if id == '' {
+			continue
+		}
+		if !id.contains_only('ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789') {
+			return error('invalid Slack user id "${id}" in SLACK_ALLOWED_USER_IDS - expected comma-separated ids like U012ABCDEF')
+		}
+		if id !in ids {
+			ids << id
+		}
+	}
+	if ids.len == 0 {
+		return error('SLACK_ALLOWED_USER_IDS must contain at least one Slack user id')
+	}
+	return ids
 }
 
 // load_dotenv loads KEY=VALUE pairs from path into the process environment.

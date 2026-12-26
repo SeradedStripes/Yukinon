@@ -36,6 +36,7 @@ It runs over Slack Socket Mode so it needs no public HTTP endpoint.
 ## Environment
 
 - Copy `.env.example` to `.env` and fill in `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN`.
+- Set `SLACK_ALLOWED_USER_IDS` to the comma-separated Slack user ids that may use slash commands.
 - Variables already set in the process environment take precedence over `.env`.
 
 ## Run
@@ -72,6 +73,8 @@ Typing the plain text `@channel` yourself does not ping anyone because Slack onl
 - If posting fails the bot sends the invoking user an ephemeral error message through the Slack `response_url`.
 - Invalid usage replies with an ephemeral usage acknowledgement instead of posting anything.
 - Envelopes that are not slash commands are acknowledged empty so Slack does not redeliver them.
+- Only user ids listed in `SLACK_ALLOWED_USER_IDS` can use slash commands and everyone else gets an ephemeral denial.
+- The allowlist applies only to slash commands and deliberately does not gate other Socket Mode envelopes.
 
 ## Test
 

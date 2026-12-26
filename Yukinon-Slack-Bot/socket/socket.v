@@ -55,15 +55,17 @@ fn next_backoff(current int) int {
 // EnvelopePlan is the decision made for one envelope before anything is sent or spawned.
 struct EnvelopePlan {
 pub:
-	ack            string
-	should_deliver bool
-	command        slack.SlashCommand
-	message        string
+	ack              string
+	should_deliver   bool
+	user_not_allowed bool
+	command          slack.SlashCommand
+	message          string
 }
 
 // plan_envelope decides the acknowledgement for an envelope and whether it should deliver a channel ping.
 // An empty ack means the envelope must not be acknowledged at all.
-fn plan_envelope(envelope slack.Envelope) EnvelopePlan {
+// The user allowlist is only checked for slash commands so other envelope types stay unaffected.
+fn plan_envelope(envelope slack.Envelope, cfg config.Config) EnvelopePlan {
 	if envelope.envelope_id == '' {
 		return EnvelopePlan{}
 	}
@@ -73,6 +75,12 @@ fn plan_envelope(envelope slack.Envelope) EnvelopePlan {
 		}
 	}
 	command := envelope.payload
+	if !cfg.is_allowed_user(command.user_id) {
+		return EnvelopePlan{
+			ack:              slack.build_ephemeral_ack(envelope.envelope_id, 'You are not allowed to use /yukinon.')
+			user_not_allowed: true
+		}
+	}
 	if command.command != '/yukinon' {
 		return EnvelopePlan{
 			ack: slack.build_ephemeral_ack(envelope.envelope_id, 'This connection only handles the /yukinon command.')
@@ -107,10 +115,13 @@ fn on_socket_message(mut ws websocket.Client, msg &websocket.Message, cfg &confi
 		eprintln('invalid socket mode envelope: ${err}')
 		return
 	}
-	plan := plan_envelope(envelope)
+	plan := plan_envelope(envelope, *cfg)
 	if envelope.envelope_id == '' {
 		println('received socket mode ${envelope.typ} message with nothing to acknowledge')
 		return
+	}
+	if plan.user_not_allowed {
+		eprintln('rejected slash command from user ${envelope.payload.user_id} who is not on the allowlist')
 	}
 	if plan.ack != '' {
 		ws.write_string(plan.ack) or {
