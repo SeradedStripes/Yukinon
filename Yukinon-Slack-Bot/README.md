@@ -1,0 +1,79 @@
+# Yukinon Slack Bot
+
+This is the Slack bot for Yukinon, written in V with no dependencies outside the standard library.
+
+It runs over Slack Socket Mode so it needs no public HTTP endpoint.
+
+## What it does
+
+- It connects to Slack over a websocket using Socket Mode.
+- `/yukinon channel-ping <text>` makes the bot post `<text>` to the current channel.
+- The posted message starts with the special token `<!channel>` so Slack broadcasts it to everyone in the channel.
+- The invoking user is mentioned in the message so the relay is attributed to them.
+- The user supplied text is escaped first so it cannot inject other mentions.
+
+## Slack app setup
+
+- Create an app at https://api.slack.com/apps and add it to your workspace.
+- Open **Socket Mode** in the app settings and enable it.
+- Generate an app-level token under **Basic Information** with the `connections:write` scope.
+- Open **Slash Commands** in the app settings and create a command named `/yukinon`.
+- Leave the request URL empty because Socket Mode delivers slash commands over the websocket.
+- Open **OAuth & Permissions** and add the bot token scopes `commands` and `chat:write`.
+- Reinstall the app to the workspace after changing scopes.
+- Copy the **Bot User OAuth Token** and the app-level token into your env configuration.
+- Invite the bot into every channel where it should post with `/invite @Yukinon`.
+
+## Environment
+
+- Copy `.env.example` to `.env` and fill in `SLACK_BOT_TOKEN` and `SLACK_APP_TOKEN`.
+- Variables already set in the process environment take precedence over `.env`.
+
+## Run
+
+```sh
+v run .
+```
+
+The bot opens a Socket Mode connection to Slack and reconnects with backoff if the connection drops.
+
+No hosting, tunnel, or public HTTPS endpoint is needed for local development.
+
+## Usage
+
+```text
+/yukinon channel-ping standup starts in five minutes
+```
+
+The bot posts a message like this to the current channel:
+
+```text
+<!channel> <@U123> asked me to post this on their behalf:
+standup starts in five minutes
+```
+
+Slack renders `<!channel>` as a highlighted `@channel` mention that notifies everyone in the channel.
+
+Typing the plain text `@channel` yourself does not ping anyone because Slack only treats `<!channel>` as a broadcast.
+
+## Behaviour notes
+
+- Every slash command envelope is acknowledged over the websocket within three seconds.
+- The relayed post then happens in a background thread so a slow Slack API call cannot delay the acknowledgement.
+- If posting fails the bot sends the invoking user an ephemeral error message through the Slack `response_url`.
+- Invalid usage replies with an ephemeral usage acknowledgement instead of posting anything.
+- Envelopes that are not slash commands are acknowledged empty so Slack does not redeliver them.
+
+## Test
+
+```sh
+v test .
+```
+
+## Troubleshooting
+
+- `not_in_channel` means the bot was not invited to the channel yet.
+- `missing_scope` means the app was not reinstalled after adding scopes.
+- `invalid_auth` means the bot token or the app token in the environment is wrong.
+- `ratelimited` on the socket connection opens means wait for the reconnect backoff to finish.
+- No response in Slack usually means Socket Mode is not enabled or the bot process is not connected.
