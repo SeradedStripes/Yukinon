@@ -1,4 +1,4 @@
-module main
+module config
 
 fn test_parse_env_content_basic() {
 	values := parse_env_content('SLACK_BOT_TOKEN=xoxb-test\nSLACK_APP_TOKEN=xapp-test\n')

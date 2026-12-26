@@ -1,9 +1,9 @@
-module main
+module config
 
 import os
 
 // Config holds the runtime settings read from the environment.
-struct Config {
+pub struct Config {
 pub:
 	bot_token string
 	app_token string
@@ -11,7 +11,7 @@ pub:
 
 // load_config reads .env if it exists and then builds a Config from the environment.
 // Variables already set in the process environment take precedence over .env.
-fn load_config() !Config {
+pub fn load_config() !Config {
 	load_dotenv('.env')!
 	return Config{
 		bot_token: required_env('SLACK_BOT_TOKEN')!

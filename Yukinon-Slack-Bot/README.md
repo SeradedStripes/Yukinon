@@ -4,6 +4,15 @@ This is the Slack bot for Yukinon, written in V with no dependencies outside the
 
 It runs over Slack Socket Mode so it needs no public HTTP endpoint.
 
+## Layout
+
+- `main.v` is the entry point and only wires config into the socket runner.
+- `config/` reads the environment and `.env`.
+- `slack/` is the Slack protocol layer with envelope types, acknowledgements, and Web API calls.
+- `socket/` owns the websocket connection, reconnect backoff, and envelope routing.
+- `commands/` holds one file per slash command, starting with `channel_ping.v`.
+- Shared code lives in the lowest module that needs it so imports never cycle.
+
 ## What it does
 
 - It connects to Slack over a websocket using Socket Mode.

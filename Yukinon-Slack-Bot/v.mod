@@ -1,5 +1,5 @@
 Module {
-	name: 'Yukinon_Slack_Bot'
+	name: 'yukinon_slack_bot'
 	description: 'Slack bot of Yukinon'
 	version: '0.0.1'
 	license: 'All Rights Reserved'

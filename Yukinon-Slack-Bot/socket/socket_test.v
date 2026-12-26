@@ -1,17 +1,19 @@
-module main
+module socket
 
+import config
 import net.websocket
+import slack
 import time
 
 fn test_plan_envelope_hello_needs_no_ack() {
-	envelope := parse_envelope('{"type":"hello","num_connections":1}')!
+	envelope := slack.parse_envelope('{"type":"hello","num_connections":1}')!
 	plan := plan_envelope(envelope)
 	assert plan.ack == ''
 	assert !plan.should_deliver
 }
 
 fn test_plan_envelope_unhandled_type_acks_empty() {
-	envelope := parse_envelope('{"envelope_id":"e1","type":"events_api","payload":{}}')!
+	envelope := slack.parse_envelope('{"envelope_id":"e1","type":"events_api","payload":{}}')!
 	plan := plan_envelope(envelope)
 	assert plan.ack == '{"envelope_id":"e1","payload":{}}'
 	assert !plan.should_deliver
@@ -19,7 +21,7 @@ fn test_plan_envelope_unhandled_type_acks_empty() {
 
 fn test_plan_envelope_wrong_command_acks_ephemeral() {
 	raw := '{"envelope_id":"e2","type":"slash_commands","payload":{"command":"/other","text":"channel-ping hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
-	plan := plan_envelope(parse_envelope(raw)!)
+	plan := plan_envelope(slack.parse_envelope(raw)!)
 	assert plan.ack.contains('ephemeral')
 	assert plan.ack.contains('e2')
 	assert !plan.should_deliver
@@ -27,7 +29,7 @@ fn test_plan_envelope_wrong_command_acks_ephemeral() {
 
 fn test_plan_envelope_usage_acks_ephemeral() {
 	raw := '{"envelope_id":"e3","type":"slash_commands","payload":{"command":"/yukinon","text":"bogus hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
-	plan := plan_envelope(parse_envelope(raw)!)
+	plan := plan_envelope(slack.parse_envelope(raw)!)
 	assert plan.ack.contains('ephemeral')
 	assert plan.ack.contains('channel-ping')
 	assert !plan.should_deliver
@@ -35,7 +37,7 @@ fn test_plan_envelope_usage_acks_ephemeral() {
 
 fn test_plan_envelope_valid_channel_ping_delivers() {
 	raw := '{"envelope_id":"e4","type":"slash_commands","payload":{"command":"/yukinon","text":"channel-ping hello there","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
-	plan := plan_envelope(parse_envelope(raw)!)
+	plan := plan_envelope(slack.parse_envelope(raw)!)
 	assert plan.ack == '{"envelope_id":"e4","payload":{}}'
 	assert plan.should_deliver
 	assert plan.message == 'hello there'
@@ -69,12 +71,12 @@ fn test_socket_envelopes_over_localhost_websocket() ! {
 	server.on_message_ref(fake_slack_on_message, state)
 	spawn server.listen()
 
-	config := Config{
+	cfg := config.Config{
 		bot_token: 'xoxb-fake'
 		app_token: 'xapp-fake'
 	}
 	mut client := websocket.new_client('ws://127.0.0.1:30127/ws')!
-	client.on_message_ref(on_socket_message, &config)
+	client.on_message_ref(on_socket_message, &cfg)
 	client.connect()!
 	listener := spawn client.listen()
 
@@ -100,4 +102,10 @@ fn test_socket_envelopes_over_localhost_websocket() ! {
 
 	client.close(1000, 'done') or {}
 	listener.wait() or {}
+}
+
+fn test_next_backoff_caps_at_thirty_seconds() {
+	assert next_backoff(1) == 2
+	assert next_backoff(16) == 30
+	assert next_backoff(30) == 30
 }

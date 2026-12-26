@@ -1,10 +1,13 @@
 module main
 
+import config
+import socket
+
 fn main() {
-	config := load_config() or {
+	cfg := config.load_config() or {
 		eprintln('failed to load config: ${err}')
 		exit(1)
 	}
 	println('Yukinon Slack Bot connecting to Slack in socket mode')
-	run_socket_mode(config)
+	socket.run_socket_mode(cfg)
 }
