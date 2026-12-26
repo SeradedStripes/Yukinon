@@ -1,0 +1,5 @@
+# Do NOT include .env or source in the image.
+*
+
+# Include the binary (override the blank pattern above).
+!yukinon_slack_bot

@@ -1,6 +1,7 @@
 # Binaries for programs and plugins
 main
 yukinon_slack_bot
+Yukinon-Slack-Bot
 !Yukinon-Slack-Bot/
 *.exe
 *.exe~

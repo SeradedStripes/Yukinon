@@ -1,0 +1,42 @@
+name: Install V
+description: Install a pinned V compiler with the V build cache retained between runs
+
+inputs:
+  v-ref:
+    description: Git ref or commit of vlang/v to install
+    required: false
+    default: bd510ecce5fde3a6d873169e971f370d83c988df
+
+runs:
+  using: composite
+  steps:
+    - name: Cache V and its build artifacts
+      id: cache
+      uses: actions/cache@v4
+      with:
+        path: |
+          ~/vlang
+          ~/.cache/v
+          ~/.vmodules
+        key: v-${{ runner.os }}-${{ inputs.v-ref }}-${{ hashFiles('**/v.mod') }}
+        restore-keys: |
+          v-${{ runner.os }}-${{ inputs.v-ref }}-
+          v-${{ runner.os }}-
+
+    - name: Install V from source
+      if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        V_REF: ${{ inputs.v-ref }}
+      run: |
+        git clone --filter=blob:none --no-checkout https://github.com/vlang/v.git "$HOME/vlang"
+        git -C "$HOME/vlang" checkout "$V_REF"
+        make -C "$HOME/vlang" -j"$(nproc)"
+
+    - name: Add V to PATH
+      shell: bash
+      run: echo "$HOME/vlang" >> "$GITHUB_PATH"
+
+    - name: Show V version
+      shell: bash
+      run: v version
