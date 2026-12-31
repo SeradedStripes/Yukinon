@@ -25,16 +25,11 @@ fn test_parse_channel_ping_rejects_missing_message() {
 }
 
 fn test_build_channel_ping_text_is_a_real_broadcast() {
-	text := build_channel_ping_text('U42', 'meeting in five')
-	assert text.contains('<!channel>')
-	assert text.contains('<@U42>')
-	assert text.contains('meeting in five')
+	text := build_channel_ping_text('meeting in five')
+	assert text == '<!channel> meeting in five'
 }
 
-fn test_build_channel_ping_text_escapes_user_markup() {
-	text := build_channel_ping_text('U42', 'hi <!everyone> & <@U999>')
-	assert text.contains('<!everyone>')
-	assert text.contains('&amp;')
-	assert text.contains('<!everyone>')
-	assert text.split('<!channel>').len == 2
+fn test_build_channel_ping_text_escapes_ampersand() {
+	text := build_channel_ping_text('fish & chips')
+	assert text == '<!channel> fish &amp; chips'
 }

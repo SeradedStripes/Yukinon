@@ -16,10 +16,10 @@ It runs over Slack Socket Mode so it needs no public HTTP endpoint.
 ## What it does
 
 - It connects to Slack over a websocket using Socket Mode.
-- `/yukinon ping <text>` makes the bot post `<text>` to the current channel.
+- `/yukinon ping <text>` makes the bot post `<text>` to the current channel as the invoking user.
 - The posted message starts with the special token `<!channel>` so Slack broadcasts it to everyone in the channel.
-- The invoking user is mentioned in the message so the relay is attributed to them.
-- The user supplied text is escaped first so it cannot inject other mentions.
+- The bot uses the invoking user's display name and avatar so the message looks like it came from them.
+- The message still shows the app tag because it is posted by the bot.
 
 ## Slack app setup
 
@@ -44,6 +44,8 @@ This scope belongs to the app-level token (`xapp-...`) and is used to open the w
 
 - `commands` is required to receive the `/yukinon` slash command.
 - `chat:write` is required to post the channel ping with `chat.postMessage` and to clean it up with `chat.update`.
+- `chat:write.customize` is required to post the message with the invoking user's name and avatar.
+- `users:read` is required to fetch the invoking user's display name and avatar with `users.info`.
 
 No other bot token scopes are required by the current bot.
 
@@ -80,11 +82,10 @@ No hosting, tunnel, or public HTTPS endpoint is needed for local development.
 /yukinon ping standup starts in five minutes
 ```
 
-The bot posts a message like this to the current channel:
+The bot posts a message like this to the current channel as that user:
 
 ```text
-<!channel> <@U123> asked me to post this on their behalf:
-standup starts in five minutes
+@channel standup starts in five minutes
 ```
 
 Slack renders `<!channel>` as a highlighted `@channel` mention that notifies everyone in the channel.

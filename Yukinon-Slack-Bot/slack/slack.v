@@ -71,6 +71,63 @@ pub:
 	channel     string
 	text        string
 	attachments []Attachment
+	username    string @[omitempty]
+	icon_url    string @[omitempty]
+}
+
+struct UserProfile {
+pub mut:
+	display_name string
+	real_name    string
+	image_72     string
+}
+
+struct SlackUser {
+pub mut:
+	profile UserProfile
+}
+
+struct UsersInfoResponse {
+pub mut:
+	ok      bool
+	err_str string @[json: 'error']
+	user    SlackUser
+}
+
+// UserIdentity holds the display name and avatar used when posting as a user.
+pub struct UserIdentity {
+pub:
+	username string
+	icon_url string
+}
+
+// get_user_identity fetches a user's display name and avatar for message customization.
+pub fn get_user_identity(cfg config.Config, user_id string) !UserIdentity {
+	mut header := http.new_header()
+	header.add_custom('Authorization', 'Bearer ${cfg.bot_token}') or { return err }
+	resp := http.fetch(
+		method: .get
+		url:    '${slack_api_base}/users.info?user=${user_id}'
+		header: header
+	)!
+	if resp.status_code != 200 {
+		return error('slack users.info returned HTTP ${resp.status_code}: ${resp.body}')
+	}
+	parsed := json2.decode[UsersInfoResponse](resp.body, json2.DecoderOptions{})!
+	if !parsed.ok {
+		return error('slack users.info failed: ${parsed.err_str}')
+	}
+	mut name := parsed.user.profile.display_name
+	if name == '' {
+		name = parsed.user.profile.real_name
+	}
+	if name == '' {
+		return error('slack users.info returned no display name for user ${user_id}')
+	}
+	return UserIdentity{
+		username: name
+		icon_url: parsed.user.profile.image_72
+	}
 }
 
 struct ChatUpdateRequest {
@@ -195,7 +252,7 @@ fn ping_section(text string) SectionBlock {
 // post_channel_ping posts a message that pings @channel and then updates it to a clean block layout.
 // Slack strips <!channel> from normal bot message text and blocks but still notifies when the token is inside a legacy attachment.
 // The message is posted with the mention in an attachment, then updated to blocks with the attachment removed.
-pub fn post_channel_ping(cfg config.Config, channel_id string, text_with_token string) ! {
+pub fn post_channel_ping(cfg config.Config, channel_id string, text_with_token string, identity UserIdentity) ! {
 	plain := text_with_token.replace('<!channel>', '@channel')
 	initial := ChatPostMessagePingRequest{
 		channel:     channel_id
@@ -206,6 +263,8 @@ pub fn post_channel_ping(cfg config.Config, channel_id string, text_with_token s
 				blocks:   [ping_section(text_with_token)]
 			},
 		]
+		username:    identity.username
+		icon_url:    identity.icon_url
 	}
 	mut header := http.new_header(key: .content_type, value: 'application/json')
 	header.add_custom('Authorization', 'Bearer ${cfg.bot_token}') or { return err }
