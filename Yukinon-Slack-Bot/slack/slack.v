@@ -47,6 +47,48 @@ pub:
 	text    string
 }
 
+struct SectionText {
+pub:
+	typ      string @[json: 'type']
+	text     string
+	verbatim bool
+}
+
+struct SectionBlock {
+pub:
+	typ  string @[json: 'type']
+	text SectionText
+}
+
+struct Attachment {
+pub:
+	fallback string
+	blocks   []SectionBlock
+}
+
+struct ChatPostMessagePingRequest {
+pub:
+	channel     string
+	text        string
+	attachments []Attachment
+}
+
+struct ChatUpdateRequest {
+pub:
+	channel     string
+	ts          string
+	text        string
+	blocks      []SectionBlock
+	attachments []Attachment
+}
+
+struct ChatPostMessageResponse {
+pub mut:
+	ok      bool
+	err_str string @[json: 'error']
+	ts      string
+}
+
 struct EphemeralResponse {
 pub:
 	response_type string
@@ -136,6 +178,72 @@ pub fn post_chat_message(cfg config.Config, channel_id string, text string) ! {
 	parsed := json2.decode[SlackApiResponse](resp.body, json2.DecoderOptions{})!
 	if !parsed.ok {
 		return error('slack chat.postMessage failed: ${parsed.err_str}')
+	}
+}
+
+fn ping_section(text string) SectionBlock {
+	return SectionBlock{
+		typ:  'section'
+		text: SectionText{
+			typ:      'mrkdwn'
+			text:     text
+			verbatim: true
+		}
+	}
+}
+
+// post_channel_ping posts a message that pings @channel and then updates it to a clean block layout.
+// Slack strips <!channel> from normal bot message text and blocks but still notifies when the token is inside a legacy attachment.
+// The message is posted with the mention in an attachment, then updated to blocks with the attachment removed.
+pub fn post_channel_ping(cfg config.Config, channel_id string, text_with_token string) ! {
+	plain := text_with_token.replace('<!channel>', '@channel')
+	initial := ChatPostMessagePingRequest{
+		channel:     channel_id
+		text:        plain
+		attachments: [
+			Attachment{
+				fallback: text_with_token
+				blocks:   [ping_section(text_with_token)]
+			},
+		]
+	}
+	mut header := http.new_header(key: .content_type, value: 'application/json')
+	header.add_custom('Authorization', 'Bearer ${cfg.bot_token}') or { return err }
+	resp := http.fetch(
+		method: .post
+		url:    '${slack_api_base}/chat.postMessage'
+		data:   json2.encode(initial)
+		header: header
+	)!
+	if resp.status_code != 200 {
+		return error('slack chat.postMessage returned HTTP ${resp.status_code}: ${resp.body}')
+	}
+	posted := json2.decode[ChatPostMessageResponse](resp.body, json2.DecoderOptions{})!
+	if !posted.ok {
+		return error('slack chat.postMessage failed: ${posted.err_str}')
+	}
+	if posted.ts == '' {
+		return error('slack chat.postMessage returned no message timestamp')
+	}
+	update := ChatUpdateRequest{
+		channel:     channel_id
+		ts:          posted.ts
+		text:        plain
+		blocks:      [ping_section(text_with_token)]
+		attachments: []Attachment{}
+	}
+	update_resp := http.fetch(
+		method: .post
+		url:    '${slack_api_base}/chat.update'
+		data:   json2.encode(update)
+		header: header
+	)!
+	if update_resp.status_code != 200 {
+		return error('slack chat.update returned HTTP ${update_resp.status_code}: ${update_resp.body}')
+	}
+	updated := json2.decode[SlackApiResponse](update_resp.body, json2.DecoderOptions{})!
+	if !updated.ok {
+		return error('slack chat.update failed: ${updated.err_str}')
 	}
 }
 

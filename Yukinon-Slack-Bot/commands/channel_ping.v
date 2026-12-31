@@ -41,7 +41,7 @@ fn escape_mrkdwn(text string) string {
 // It runs in its own thread because Slack expects slash command envelopes to be acknowledged promptly.
 pub fn deliver_channel_ping(cfg config.Config, command slack.SlashCommand, message string) {
 	text := build_channel_ping_text(command.user_id, message)
-	slack.post_chat_message(cfg, command.channel_id, text) or {
+	slack.post_channel_ping(cfg, command.channel_id, text) or {
 		eprintln('channel-ping failed for user ${command.user_id} in channel ${command.channel_id}: ${err}')
 		slack.post_response_url(command.response_url, 'Could not post your @channel ping: ${err}') or {
 			eprintln('could not report the channel-ping failure to user ${command.user_id}: ${err}')
