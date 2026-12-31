@@ -28,10 +28,35 @@ It runs over Slack Socket Mode so it needs no public HTTP endpoint.
 - Generate an app-level token under **Basic Information** with the `connections:write` scope.
 - Open **Slash Commands** in the app settings and create a command named `/yukinon`.
 - Leave the request URL empty because Socket Mode delivers slash commands over the websocket.
-- Open **OAuth & Permissions** and add the bot token scopes `commands` and `chat:write`.
+- Open **OAuth & Permissions** and add the bot token scopes listed below.
 - Reinstall the app to the workspace after changing scopes.
 - Copy the **Bot User OAuth Token** and the app-level token into your env configuration.
 - Invite the bot into every channel where it should post with `/invite @Yukinon`.
+
+## Permissions
+
+### App-level token scope
+
+- `connections:write` is required for Socket Mode.
+This scope belongs to the app-level token (`xapp-...`) and is used to open the websocket connection with `apps.connections.open`.
+
+### Bot token scopes
+
+- `commands` is required to receive the `/yukinon` slash command.
+- `chat:write` is required to post the channel ping with `chat.postMessage` and to clean it up with `chat.update`.
+
+No other bot token scopes are required by the current bot.
+
+### App features
+
+- **Socket Mode** must be enabled.
+- A **Slash Command** named `/yukinon` must exist.
+The request URL can be empty because Socket Mode delivers the command payload over the websocket.
+
+### Channel access
+
+- The bot must be invited to any channel where it should post.
+Use `/invite @Yukinon` in the target channel.
 
 ## Environment
 
