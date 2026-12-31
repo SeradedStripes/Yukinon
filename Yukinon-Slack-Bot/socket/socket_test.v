@@ -30,7 +30,7 @@ fn test_plan_envelope_unhandled_type_acks_empty() {
 }
 
 fn test_plan_envelope_denies_user_not_on_allowlist() {
-	raw := '{"envelope_id":"e5","type":"slash_commands","payload":{"command":"/yukinon","text":"channel-ping hello there","user_id":"U2","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
+	raw := '{"envelope_id":"e5","type":"slash_commands","payload":{"command":"/yukinon","text":"ping hello there","user_id":"U2","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
 	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack.contains('ephemeral')
 	assert plan.ack.contains('not allowed')
@@ -48,7 +48,7 @@ fn test_plan_envelope_allowlist_runs_before_usage_check() {
 }
 
 fn test_plan_envelope_wrong_command_acks_ephemeral() {
-	raw := '{"envelope_id":"e2","type":"slash_commands","payload":{"command":"/other","text":"channel-ping hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
+	raw := '{"envelope_id":"e2","type":"slash_commands","payload":{"command":"/other","text":"ping hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
 	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack.contains('ephemeral')
 	assert plan.ack.contains('e2')
@@ -59,12 +59,12 @@ fn test_plan_envelope_usage_acks_ephemeral() {
 	raw := '{"envelope_id":"e3","type":"slash_commands","payload":{"command":"/yukinon","text":"bogus hi","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
 	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack.contains('ephemeral')
-	assert plan.ack.contains('channel-ping')
+	assert plan.ack.contains('ping')
 	assert !plan.should_deliver
 }
 
 fn test_plan_envelope_valid_channel_ping_delivers() {
-	raw := '{"envelope_id":"e4","type":"slash_commands","payload":{"command":"/yukinon","text":"channel-ping hello there","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
+	raw := '{"envelope_id":"e4","type":"slash_commands","payload":{"command":"/yukinon","text":"ping hello there","user_id":"U1","channel_id":"C1","response_url":"https://hooks.slack.com/x"}}'
 	plan := plan_envelope(slack.parse_envelope(raw)!, fake_config())
 	assert plan.ack == '{"envelope_id":"e4","payload":{}}'
 	assert plan.should_deliver
@@ -123,7 +123,7 @@ fn test_socket_envelopes_over_localhost_websocket() ! {
 	joined := acks.join('\n')
 	assert joined.contains('"envelope_id":"e-usage"')
 	assert joined.contains('ephemeral')
-	assert joined.contains('channel-ping')
+	assert joined.contains('ping')
 	assert joined.contains('"envelope_id":"e-other","payload":{}')
 
 	client.close(1000, 'done') or {}

@@ -16,7 +16,7 @@ It runs over Slack Socket Mode so it needs no public HTTP endpoint.
 ## What it does
 
 - It connects to Slack over a websocket using Socket Mode.
-- `/yukinon channel-ping <text>` makes the bot post `<text>` to the current channel.
+- `/yukinon ping <text>` makes the bot post `<text>` to the current channel.
 - The posted message starts with the special token `<!channel>` so Slack broadcasts it to everyone in the channel.
 - The invoking user is mentioned in the message so the relay is attributed to them.
 - The user supplied text is escaped first so it cannot inject other mentions.
@@ -77,7 +77,7 @@ No hosting, tunnel, or public HTTPS endpoint is needed for local development.
 ## Usage
 
 ```text
-/yukinon channel-ping standup starts in five minutes
+/yukinon ping standup starts in five minutes
 ```
 
 The bot posts a message like this to the current channel:

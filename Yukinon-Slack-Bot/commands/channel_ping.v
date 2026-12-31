@@ -3,22 +3,22 @@ module commands
 import config
 import slack
 
-pub const usage_text = 'Usage: `/yukinon channel-ping <your message>`'
+pub const usage_text = 'Usage: `/yukinon ping <your message>`'
 
-// parse_channel_ping returns the message that follows the channel-ping subcommand.
+// parse_channel_ping returns the message that follows the ping subcommand.
 pub fn parse_channel_ping(text string) !string {
 	trimmed := text.trim_space()
 	space := trimmed.index(' ') or { -1 }
 	subcommand := if space == -1 { trimmed } else { trimmed[..space] }
-	if subcommand != 'channel-ping' {
+	if subcommand != 'ping' && subcommand != 'p' && subcommand != 'channel-ping' {
 		return error('unknown subcommand "${subcommand}"')
 	}
 	if space == -1 {
-		return error('channel-ping needs a message')
+		return error('ping needs a message')
 	}
 	message := trimmed[space + 1..].trim_space()
 	if message.len == 0 {
-		return error('channel-ping needs a message')
+		return error('ping needs a message')
 	}
 	return message
 }
